@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雲朵打字機 ☁️</title>
+    <style>
+        :root {
+            --primary-pink: #ffdae0;
+            --primary-blue: #dcf2ff;
+            --text-gray: #5a5a5a;
+            --correct-green: #2ecc71;
+            --wrong-red: #ff7979;
+            --accent-yellow: #f9ca24;
+        }
+
+        body {
+            background-color: #fdfbfb;
+            font-family: 'Segoe UI', "Microsoft JhengHei", sans-serif;
+            color: var(--text-gray);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.05);
+            width: 90%;
+            max-width: 750px;
+            text-align: center;
+            border: 8px solid var(--primary-blue);
+            position: relative;
+        }
+
+        h1 { color: #88a1b6; margin: 10px 0; font-size: 2rem; letter-spacing: 2px; }
+        .mode-selector { margin-bottom: 15px; }
+
+        .btn {
+            background: var(--primary-pink);
+            border: none;
+            padding: 8px 18px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #d17a8a;
+            margin: 5px;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 10px rgba(0,0,0,0.1); }
+        .btn.active { background: #88a1b6; color: white; }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            background: var(--primary-blue);
+            padding: 12px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        #display-area {
+            font-size: 1.5rem;
+            line-height: 2;
+            margin-bottom: 15px;
+            min-height: 140px;
+            text-align: left;
+            background: #fafafa;
+            padding: 25px;
+            border-radius: 15px;
+            word-break: break-all;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        #text-content { width: 100%; }
+
+        #countdown-overlay, #pause-overlay {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            z-index: 20;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        #countdown-overlay { font-size: 5rem; color: #ff7979; }
+        #pause-overlay { font-size: 1.5rem; color: #88a1b6; }
+
+        #input-area {
+            width: 100%;
+            height: 100px;
+            border: 3px solid var(--primary-blue);
+            border-radius: 15px;
+            padding: 12px;
+            font-size: 1.2rem;
+            outline: none;
+            resize: none;
+            box-sizing: border-box;
+        }
+
+        .char-correct { color: var(--correct-green); }
+        .char-wrong { color: var(--wrong-red); background: #ffe3e3; border-radius: 4px; }
+        .char-current { border-bottom: 4px solid var(--accent-yellow); }
+
+        #result-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .result-box {
+            background: white;
+            padding: 30px;
+            border-radius: 25px;
+            text-align: center;
+            width: 300px;
+            border: 5px solid var(--primary-pink);
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>☁️ 雲朵打字機</h1>
+    
+    <div class="mode-selector">
+        <button class="btn active" id="btn-en" onclick="setMode('en')">英文名言 📖</button>
+        <button class="btn" id="btn-zh" onclick="setMode('zh')">唐詩練習 🏮</button>
+    </div>
+
+    <div class="stats-bar">
+        <span>⏱️ 剩餘: <span id="timer">05:00</span></span>
+        <span>🚀 累計 WPM: <span id="wpm">0</span></span>
+        <span>🎯 累計準確: <span id="accuracy">100</span>%</span>
+    </div>
+
+    <div id="display-area">
+        <div id="countdown-overlay">3</div>
+        <div id="pause-overlay">⏸️ 休息一下吧</div>
+        <div id="text-content"></div>
+    </div>
+
+    <textarea id="input-area" placeholder="點擊「開始挑戰」進入測驗..." disabled></textarea>
+    
+    <div style="margin-top: 15px;">
+        <button id="start-btn" class="btn" style="background: var(--accent-yellow); color: #7a6a00;" onclick="preStart()">開始挑戰</button>
+        <button id="pause-btn" class="btn" style="background: #eee; color: #777; display: none;" onclick="togglePause()">暫停</button>
+        <button id="reset-btn" class="btn" style="background: #eee; color: #777;" onclick="resetGame()">重新開始</button>
+    </div>
+</div>
+
+<div id="result-overlay">
+    <div class="result-box">
+        <h2>🎉 挑戰完成！</h2>
+        <p>總累計 WPM: <span id="final-wpm">0</span></p>
+        <p>總平均準確率: <span id="final-acc">0</span>%</p>
+        <button class="btn" style="background: var(--accent-yellow);" onclick="closeResult()">再玩一次</button>
+    </div>
+</div>
+
+<script>
+    const textContent = document.getElementById('text-content');
+    const inputArea = document.getElementById('input-area');
+    const timerText = document.getElementById('timer');
+    const wpmText = document.getElementById('wpm');
+    const accText = document.getElementById('accuracy');
+    const countdownOverlay = document.getElementById('countdown-overlay');
+    const pauseOverlay = document.getElementById('pause-overlay');
+    const startBtn = document.getElementById('start-btn');
+    const pauseBtn = document.getElementById('pause-btn');
+
+    // --- 擴充題庫 ---
+    const bank = {
+        en: [
+            "Life is what happens when you're busy making other plans.",
+            "The only way to do great work is to love what you do.",
+            "Be yourself; everyone else is already taken.",
+            "It does not matter how slowly you go as long as you do not stop.",
+            "In the middle of every difficulty lies opportunity.",
+            "Believe you can and you're halfway there.",
+            "The future belongs to those who believe in the beauty of their dreams.",
+            "Do not go where the path may lead, go instead where there is no path and leave a trail.",
+            "Success is walking from failure to failure with no loss of enthusiasm.",
+            "You must be the change you wish to see in the world.",
+            "The only limit to our realization of tomorrow will be our doubts of today.",
+            "Stay hungry, stay foolish.",
+            "Innovation distinguishes between a leader and a follower.",
+            "Happiness depends upon ourselves.",
+            "Turn your wounds into wisdom."
+        ],
+        zh: [
+            "床前明月光，疑是地上霜。舉頭望明月，低頭思故鄉。",
+            "白日依山盡，黃河入海流。欲窮千里目，更上一層樓。",
+            "春眠不覺曉，處處聞啼鳥。夜來風雨聲，花落知多少。",
+            "空山不見人，但聞人語響。返景入深林，復照青苔上。",
+            "清明時節雨紛紛，路上行人欲斷魂。借問酒家何處有，牧童遙指杏花村。",
+            "慈母手中線，遊子身上衣。臨行密密縫，意恐遲遲歸。",
+            "國破山河在，城春草木深。感時花濺淚，恨別鳥驚心。",
+            "海上生明月，天涯共此時。情人怨遙夜，竟夕起相思。",
+            "紅豆生南國，春來發幾枝。願君多采擷，此物最相思。",
+            "葡萄美酒夜光杯，欲飲琵琶馬上催。醉臥沙場君莫笑，古來征戰幾人回。",
+            "千山鳥飛絕，萬徑人蹤滅。孤舟蓑笠翁，獨釣寒江雪。",
+            "朝辭白帝彩雲間，千里江陵一日還。兩岸猿聲啼不住，輕舟已過萬重山。",
+            "故人西辭黃鶴樓，煙花三月下揚州。孤帆遠影碧山盡，唯見長江天際流。",
+            "月落烏啼霜滿天，江楓漁火對愁眠。姑蘇城外寒山寺，夜半鐘聲到客船。",
+            "獨在異鄉為異客，每逢佳節倍思親。遙知兄弟登高處，遍插茱萸少一人。"
+        ]
+    };
+
+    let currentMode = 'en';
+    let timeLeft = 300;
+    let timer = null;
+    let isPlaying = false;
+    let isPaused = false;
+    let isComposing = false; 
+
+    let cumulativeTyped = 0;   
+    let cumulativeCorrect = 0; 
+    let usedIndexes = []; // 用來避免短時間內抽到重複題目
+
+    function setMode(mode) {
+        if (isPlaying) return;
+        currentMode = mode;
+        usedIndexes = [];
+        document.getElementById('btn-en').classList.toggle('active', mode === 'en');
+        document.getElementById('btn-zh').classList.toggle('active', mode === 'zh');
+        renderText();
+    }
+
+    function renderText() {
+        const modeBank = bank[currentMode];
+        // 簡單的隨機防重複邏輯
+        if (usedIndexes.length >= modeBank.length) usedIndexes = [];
+        
+        let index;
+        do {
+            index = Math.floor(Math.random() * modeBank.length);
+        } while (usedIndexes.includes(index));
+        
+        usedIndexes.push(index);
+        const text = modeBank[index];
+
+        textContent.innerHTML = '';
+        text.split('').forEach(char => {
+            const span = document.createElement('span');
+            span.innerText = char;
+            textContent.appendChild(span);
+        });
+    }
+
+    function preStart() {
+        if (isPlaying) return;
+        startBtn.style.display = 'none';
+        countdownOverlay.style.display = 'flex';
+        let count = 3;
+        countdownOverlay.innerText = count;
+
+        let cd = setInterval(() => {
+            count--;
+            if (count > 0) {
+                countdownOverlay.innerText = count;
+            } else if (count === 0) {
+                countdownOverlay.innerText = "GO!";
+            } else {
+                clearInterval(cd);
+                countdownOverlay.style.display = 'none';
+                startGame();
+            }
+        }, 1000);
+    }
+
+    function startGame() {
+        isPlaying = true;
+        isPaused = false;
+        timeLeft = 300;
+        cumulativeTyped = 0;
+        cumulativeCorrect = 0;
+        inputArea.disabled = false;
+        inputArea.value = '';
+        inputArea.focus();
+        pauseBtn.style.display = 'inline-block';
+        pauseBtn.innerText = '暫停';
+        renderText();
+        timer = setInterval(updateTimer, 1000);
+    }
+
+    function togglePause() {
+        if (!isPlaying) return;
+        isPaused = !isPaused;
+        if (isPaused) {
+            clearInterval(timer);
+            inputArea.disabled = true;
+            pauseOverlay.style.display = 'flex';
+            pauseBtn.innerText = '繼續';
+        } else {
+            timer = setInterval(updateTimer, 1000);
+            inputArea.disabled = false;
+            inputArea.focus();
+            pauseOverlay.style.display = 'none';
+            pauseBtn.innerText = '暫停';
+        }
+    }
+
+    function resetGame() {
+        clearInterval(timer);
+        isPlaying = false;
+        isPaused = false;
+        timeLeft = 300;
+        timerText.innerText = '05:00';
+        wpmText.innerText = '0';
+        accText.innerText = '100';
+        inputArea.value = '';
+        inputArea.disabled = true;
+        startBtn.style.display = 'inline-block';
+        pauseBtn.style.display = 'none';
+        pauseOverlay.style.display = 'none';
+        renderText();
+    }
+
+    function updateTimer() {
+        timeLeft--;
+        const mins = Math.floor(timeLeft / 60);
+        const secs = timeLeft % 60;
+        timerText.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        if (timeLeft <= 0) endGame();
+    }
+
+    inputArea.addEventListener('compositionstart', () => { isComposing = true; });
+    inputArea.addEventListener('compositionend', () => {
+        isComposing = false;
+        handleValidation();
+    });
+
+    inputArea.addEventListener('input', () => {
+        if (isPaused) return;
+        handleValidation();
+    });
+
+    function handleValidation() {
+        const charSpans = textContent.querySelectorAll('span');
+        const inputStr = inputArea.value;
+        const currentInputChars = inputStr.split('');
+        let currentCorrectCount = 0;
+
+        charSpans.forEach((span, i) => {
+            const char = currentInputChars[i];
+            span.classList.remove('char-current');
+            if (char == null) {
+                span.className = '';
+            } else if (char === span.innerText) {
+                span.className = 'char-correct';
+                currentCorrectCount++;
+            } else {
+                span.className = 'char-wrong';
+            }
+        });
+
+        if (currentInputChars.length < charSpans.length) {
+            charSpans[currentInputChars.length].classList.add('char-current');
+        }
+
+        const totalCorrectNow = cumulativeCorrect + currentCorrectCount;
+        const totalTypedNow = cumulativeTyped + currentInputChars.length;
+
+        const timeElapsedMin = (300 - timeLeft) / 60;
+        if (timeElapsedMin > 0) {
+            const countForWPM = (currentMode === 'en') ? (totalTypedNow / 5) : totalTypedNow;
+            wpmText.innerText = Math.round(countForWPM / timeElapsedMin);
+        }
+
+        if (totalTypedNow > 0) {
+            accText.innerText = Math.floor((totalCorrectNow / totalTypedNow) * 100);
+        }
+
+        const targetText = textContent.innerText;
+        // 判斷換題
+        if (!isComposing && 
+            inputStr.length >= targetText.length && 
+            inputStr.slice(-1) === targetText.slice(-1)) {
+            
+            cumulativeCorrect += currentCorrectCount;
+            cumulativeTyped += currentInputChars.length;
+            
+            setTimeout(() => {
+                renderText();
+                inputArea.value = '';
+            }, 100);
+        }
+    }
+
+    function endGame() {
+        clearInterval(timer);
+        isPlaying = false;
+        document.getElementById('result-overlay').style.display = 'flex';
+        document.getElementById('final-wpm').innerText = wpmText.innerText;
+        document.getElementById('final-acc').innerText = accText.innerText;
+    }
+
+    function closeResult() {
+        document.getElementById('result-overlay').style.display = 'none';
+        resetGame();
+    }
+
+    renderText();
+</script>
+
+</body>
+</html>
