@@ -3,147 +3,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>台灣鄉鎮天氣預報 - 穩定版</title>
+    <title>全台天氣預報看板</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body { background: #0f172a; color: white; min-height: 100vh; font-family: sans-serif; }
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background: #0f172a; color: white; min-height: 100vh; transition: background 0.5s; }
         .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
-        .district-btn { transition: all 0.2s; border: 1px solid rgba(255, 255, 255, 0.1); }
-        .district-btn:hover { background: rgba(59, 130, 246, 0.3); }
-        .active { background: #3b82f6 !important; border-color: #60a5fa; }
+        
+        /* 雨滴背景 */
+        #rain-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; opacity: 0; transition: opacity 1s; }
+        .drop { position: absolute; background: white; width: 1px; height: 20px; top: -20px; animation: fall linear infinite; opacity: 0.3; }
+        @keyframes fall { to { transform: translateY(105vh); } }
+        body.is-raining { background: #1e293b; }
+        body.is-raining #rain-overlay { opacity: 1; }
     </style>
 </head>
-<body class="p-6">
+<body class="p-6 md:p-12">
 
-    <div class="max-w-3xl mx-auto">
-        <header class="text-center mb-8">
-            <h1 class="text-3xl font-bold text-blue-400">台灣鄉鎮天氣預報</h1>
-            <p class="text-slate-400 text-sm mt-2">資料來源：中央氣象署</p>
+    <div id="rain-overlay"></div>
+
+    <div class="max-w-6xl mx-auto relative z-20">
+        <header class="mb-12 text-center">
+            <h1 class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">台灣縣市天氣預報</h1>
+            <p id="updateTime" class="text-slate-500 mt-2 text-sm italic">正在同步中央氣象署資料...</p>
         </header>
 
-        <select id="citySelect" class="w-full p-4 rounded-xl bg-slate-800 border-none text-white mb-6 outline-none ring-2 ring-blue-500/20 focus:ring-blue-500">
-            <option value="">請選擇縣市</option>
-            <option value="F-D0047-061">臺北市</option>
-            <option value="F-D0047-069">新北市</option>
-            <option value="F-D0047-005">桃園市</option>
-            <option value="F-D0047-073">臺中市</option>
-            <option value="F-D0047-077">臺南市</option>
-            <option value="F-D0047-065">高雄市</option>
-            <option value="F-D0047-049">基隆市</option>
-            <option value="F-D0047-053">新竹市</option>
-            <option value="F-D0047-009">新竹縣</option>
-            <option value="F-D0047-013">苗栗縣</option>
-            <option value="F-D0047-017">彰化縣</option>
-            <option value="F-D0047-021">南投縣</option>
-            <option value="F-D0047-025">雲林縣</option>
-            <option value="F-D0047-057">嘉義市</option>
-            <option value="F-D0047-029">嘉義縣</option>
-            <option value="F-D0047-033">屏東縣</option>
-            <option value="F-D0047-001">宜蘭縣</option>
-            <option value="F-D0047-041">花蓮縣</option>
-            <option value="F-D0047-037">臺東縣</option>
-            <option value="F-D0047-045">澎湖縣</option>
-            <option value="F-D0047-085">金門縣</option>
-            <option value="F-D0047-081">連江縣</option>
-        </select>
-
-        <div id="districtBox" class="flex flex-wrap gap-2 mb-8 justify-center"></div>
-
-        <div id="infoCard" class="glass rounded-3xl p-8 text-center hidden">
-            <h2 id="title" class="text-4xl font-bold mb-2">--</h2>
-            <p id="wx" class="text-xl text-blue-300 mb-6">--</p>
-            <div class="grid grid-cols-2 gap-4">
-                <div class="bg-white/5 p-4 rounded-2xl">
-                    <p class="text-xs opacity-50 uppercase">溫度</p>
-                    <p class="text-3xl font-semibold"><span id="temp">--</span>°C</p>
+        <div id="mainHero" class="glass rounded-[2.5rem] p-8 mb-12 text-center shadow-2xl border-blue-500/20 hidden">
+            <h2 id="heroName" class="text-6xl font-black mb-4 tracking-tighter">--</h2>
+            <div id="heroIcon" class="text-8xl mb-4">☀️</div>
+            <p id="heroWx" class="text-2xl font-medium text-blue-300 mb-8">--</p>
+            <div class="flex justify-center gap-12 border-t border-white/10 pt-8">
+                <div>
+                    <p class="text-xs opacity-50 uppercase tracking-widest">溫度區間</p>
+                    <p class="text-3xl font-bold"><span id="heroTemp">--</span>°C</p>
                 </div>
-                <div class="bg-white/5 p-4 rounded-2xl">
-                    <p class="text-xs opacity-50 uppercase">降雨機率</p>
-                    <p class="text-3xl font-semibold"><span id="pop">--</span>%</p>
+                <div>
+                    <p class="text-xs opacity-50 uppercase tracking-widest">降雨機率</p>
+                    <p class="text-3xl font-bold"><span id="heroPop">--</span>%</p>
                 </div>
             </div>
         </div>
 
-        <div id="errorBox" class="mt-4 p-4 bg-red-500/20 border border-red-500 rounded-lg text-red-200 text-sm hidden"></div>
+        <div id="cityGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            </div>
     </div>
 
     <script>
         const API_KEY = 'CWA-E61A579D-1A54-42FD-9A0B-8169B5ACCB2C';
+        const rainOverlay = document.getElementById('rain-overlay');
         
-        const citySelect = document.getElementById('citySelect');
-        const districtBox = document.getElementById('districtBox');
-        const infoCard = document.getElementById('infoCard');
-        const errorBox = document.getElementById('errorBox');
+        // 初始化雨滴
+        for (let i = 0; i < 50; i++) {
+            const drop = document.createElement('div');
+            drop.className = 'drop';
+            drop.style.left = Math.random() * 100 + 'vw';
+            drop.style.animationDuration = (0.5 + Math.random() * 0.5) + 's';
+            drop.style.animationDelay = Math.random() * 2 + 's';
+            rainOverlay.appendChild(drop);
+        }
 
-        citySelect.addEventListener('change', async (e) => {
-            const dataId = e.target.value;
-            if (!dataId) return;
-
-            // 初始化狀態
-            errorBox.classList.add('hidden');
-            districtBox.innerHTML = '<span class="animate-pulse text-slate-500">連線中...</span>';
-            infoCard.classList.add('hidden');
-
+        async function fetchWeather() {
             try {
-                const res = await fetch(`https://opendata.cwa.gov.tw/api/v1/rest/datastore/${dataId}?Authorization=${API_KEY}`);
-                const data = await res.json();
+                const response = await fetch(`https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?Authorization=${API_KEY}`);
+                const data = await response.json();
+                const locations = data.records.location;
                 
-                // 檢查 API 回傳是否正確
-                if (!data.records || !data.records.locations || data.records.locations.length === 0) {
-                    throw new Error("氣象署回傳資料格式異常");
-                }
-
-                const locations = data.records.locations[0].location;
-                districtBox.innerHTML = '';
-
-                locations.forEach(loc => {
-                    const btn = document.createElement('button');
-                    btn.className = "district-btn px-4 py-2 rounded-lg bg-white/5 text-sm";
-                    btn.innerText = loc.locationName;
-                    btn.onclick = () => {
-                        document.querySelectorAll('.district-btn').forEach(b => b.classList.remove('active'));
-                        btn.classList.add('active');
-                        renderWeather(loc);
-                    };
-                    districtBox.appendChild(btn);
-                });
-
-                // 預選第一個區域
-                if (locations.length > 0) districtBox.firstChild.click();
-
+                document.getElementById('updateTime').innerText = `最後更新：${new Date().toLocaleTimeString()}`;
+                renderCities(locations);
+                
+                // 預設顯示第一個城市
+                updateHero(locations[0]);
             } catch (err) {
-                errorBox.innerText = `錯誤: ${err.message}。建議：請確保使用 Live Server 開啟或上傳至 GitHub。`;
-                errorBox.classList.remove('hidden');
-                districtBox.innerHTML = '';
+                console.error("資料獲取失敗", err);
+                document.getElementById('updateTime').innerText = "資料連線失敗，請檢查網路或 API KEY";
             }
-        });
+        }
 
-        function renderWeather(loc) {
-            infoCard.classList.remove('hidden');
+        function renderCities(locations) {
+            const grid = document.getElementById('cityGrid');
+            grid.innerHTML = '';
             
-            // 安全抓取函數：防止出現 undefined (reading '0')
-            const getVal = (name) => {
-                const el = loc.weatherElement.find(e => e.elementName === name);
-                if (el && el.time && el.time[0] && el.time[0].elementValue && el.time[0].elementValue[0]) {
-                    return el.time[0].elementValue[0].value;
-                }
-                return "--";
-            };
+            locations.forEach(loc => {
+                const wx = loc.weatherElement.find(e => e.elementName === 'Wx').time[0].parameter.parameterName;
+                const minT = loc.weatherElement.find(e => e.elementName === 'MinT').time[0].parameter.parameterName;
+                const maxT = loc.weatherElement.find(e => e.elementName === 'MaxT').time[0].parameter.parameterName;
 
-            document.getElementById('title').innerText = loc.locationName;
-            document.getElementById('wx').innerText = getIcon(getVal('Wx')) + " " + getVal('Wx');
-            document.getElementById('temp').innerText = getVal('T');
-            
-            let popValue = getVal('PoP12h');
-            document.getElementById('pop').innerText = (popValue === "--" || popValue === " ") ? "0" : popValue;
+                const card = document.createElement('div');
+                card.className = "glass p-6 rounded-3xl cursor-pointer hover:bg-white/10 transition duration-300 text-center";
+                card.onclick = () => updateHero(loc);
+                card.innerHTML = `
+                    <h3 class="font-bold text-lg mb-2">${loc.locationName}</h3>
+                    <div class="text-3xl mb-2">${getIcon(wx)}</div>
+                    <p class="text-sm opacity-70">${minT}° - ${maxT}°C</p>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function updateHero(loc) {
+            document.getElementById('mainHero').classList.remove('hidden');
+            const wx = loc.weatherElement.find(e => e.elementName === 'Wx').time[0].parameter.parameterName;
+            const pop = loc.weatherElement.find(e => e.elementName === 'PoP').time[0].parameter.parameterName;
+            const minT = loc.weatherElement.find(e => e.elementName === 'MinT').time[0].parameter.parameterName;
+            const maxT = loc.weatherElement.find(e => e.elementName === 'MaxT').time[0].parameter.parameterName;
+
+            document.getElementById('heroName').innerText = loc.locationName;
+            document.getElementById('heroWx').innerText = wx;
+            document.getElementById('heroIcon').innerText = getIcon(wx);
+            document.getElementById('heroTemp').innerText = `${minT} - ${maxT}`;
+            document.getElementById('heroPop').innerText = pop;
+
+            // 雨滴邏輯：如果當前城市正在下雨，開啟雨滴
+            if (wx.includes('雨')) {
+                document.body.classList.add('is-raining');
+            } else {
+                document.body.classList.remove('is-raining');
+            }
         }
 
         function getIcon(wx) {
             if (wx.includes('雨')) return '🌧️';
             if (wx.includes('雲')) return '☁️';
             if (wx.includes('陰')) return '🌥️';
+            if (wx.includes('雷')) return '⛈️';
             return '☀️';
         }
+
+        fetchWeather();
     </script>
 </body>
 </html>
