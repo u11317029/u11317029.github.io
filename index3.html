@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣鄉鎮天氣預報 - 穩定版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #0f172a; color: white; min-height: 100vh; font-family: sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .district-btn { transition: all 0.2s; border: 1px solid rgba(255, 255, 255, 0.1); }
+        .district-btn:hover { background: rgba(59, 130, 246, 0.3); }
+        .active { background: #3b82f6 !important; border-color: #60a5fa; }
+    </style>
+</head>
+<body class="p-6">
+
+    <div class="max-w-3xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-blue-400">台灣鄉鎮天氣預報</h1>
+            <p class="text-slate-400 text-sm mt-2">資料來源：中央氣象署</p>
+        </header>
+
+        <select id="citySelect" class="w-full p-4 rounded-xl bg-slate-800 border-none text-white mb-6 outline-none ring-2 ring-blue-500/20 focus:ring-blue-500">
+            <option value="">請選擇縣市</option>
+            <option value="F-D0047-061">臺北市</option>
+            <option value="F-D0047-069">新北市</option>
+            <option value="F-D0047-005">桃園市</option>
+            <option value="F-D0047-073">臺中市</option>
+            <option value="F-D0047-077">臺南市</option>
+            <option value="F-D0047-065">高雄市</option>
+            <option value="F-D0047-049">基隆市</option>
+            <option value="F-D0047-053">新竹市</option>
+            <option value="F-D0047-009">新竹縣</option>
+            <option value="F-D0047-013">苗栗縣</option>
+            <option value="F-D0047-017">彰化縣</option>
+            <option value="F-D0047-021">南投縣</option>
+            <option value="F-D0047-025">雲林縣</option>
+            <option value="F-D0047-057">嘉義市</option>
+            <option value="F-D0047-029">嘉義縣</option>
+            <option value="F-D0047-033">屏東縣</option>
+            <option value="F-D0047-001">宜蘭縣</option>
+            <option value="F-D0047-041">花蓮縣</option>
+            <option value="F-D0047-037">臺東縣</option>
+            <option value="F-D0047-045">澎湖縣</option>
+            <option value="F-D0047-085">金門縣</option>
+            <option value="F-D0047-081">連江縣</option>
+        </select>
+
+        <div id="districtBox" class="flex flex-wrap gap-2 mb-8 justify-center"></div>
+
+        <div id="infoCard" class="glass rounded-3xl p-8 text-center hidden">
+            <h2 id="title" class="text-4xl font-bold mb-2">--</h2>
+            <p id="wx" class="text-xl text-blue-300 mb-6">--</p>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-white/5 p-4 rounded-2xl">
+                    <p class="text-xs opacity-50 uppercase">溫度</p>
+                    <p class="text-3xl font-semibold"><span id="temp">--</span>°C</p>
+                </div>
+                <div class="bg-white/5 p-4 rounded-2xl">
+                    <p class="text-xs opacity-50 uppercase">降雨機率</p>
+                    <p class="text-3xl font-semibold"><span id="pop">--</span>%</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="errorBox" class="mt-4 p-4 bg-red-500/20 border border-red-500 rounded-lg text-red-200 text-sm hidden"></div>
+    </div>
+
+    <script>
+        const API_KEY = 'CWA-E61A579D-1A54-42FD-9A0B-8169B5ACCB2C';
+        
+        const citySelect = document.getElementById('citySelect');
+        const districtBox = document.getElementById('districtBox');
+        const infoCard = document.getElementById('infoCard');
+        const errorBox = document.getElementById('errorBox');
+
+        citySelect.addEventListener('change', async (e) => {
+            const dataId = e.target.value;
+            if (!dataId) return;
+
+            // 初始化狀態
+            errorBox.classList.add('hidden');
+            districtBox.innerHTML = '<span class="animate-pulse text-slate-500">連線中...</span>';
+            infoCard.classList.add('hidden');
+
+            try {
+                const res = await fetch(`https://opendata.cwa.gov.tw/api/v1/rest/datastore/${dataId}?Authorization=${API_KEY}`);
+                const data = await res.json();
+                
+                // 檢查 API 回傳是否正確
+                if (!data.records || !data.records.locations || data.records.locations.length === 0) {
+                    throw new Error("氣象署回傳資料格式異常");
+                }
+
+                const locations = data.records.locations[0].location;
+                districtBox.innerHTML = '';
+
+                locations.forEach(loc => {
+                    const btn = document.createElement('button');
+                    btn.className = "district-btn px-4 py-2 rounded-lg bg-white/5 text-sm";
+                    btn.innerText = loc.locationName;
+                    btn.onclick = () => {
+                        document.querySelectorAll('.district-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        renderWeather(loc);
+                    };
+                    districtBox.appendChild(btn);
+                });
+
+                // 預選第一個區域
+                if (locations.length > 0) districtBox.firstChild.click();
+
+            } catch (err) {
+                errorBox.innerText = `錯誤: ${err.message}。建議：請確保使用 Live Server 開啟或上傳至 GitHub。`;
+                errorBox.classList.remove('hidden');
+                districtBox.innerHTML = '';
+            }
+        });
+
+        function renderWeather(loc) {
+            infoCard.classList.remove('hidden');
+            
+            // 安全抓取函數：防止出現 undefined (reading '0')
+            const getVal = (name) => {
+                const el = loc.weatherElement.find(e => e.elementName === name);
+                if (el && el.time && el.time[0] && el.time[0].elementValue && el.time[0].elementValue[0]) {
+                    return el.time[0].elementValue[0].value;
+                }
+                return "--";
+            };
+
+            document.getElementById('title').innerText = loc.locationName;
+            document.getElementById('wx').innerText = getIcon(getVal('Wx')) + " " + getVal('Wx');
+            document.getElementById('temp').innerText = getVal('T');
+            
+            let popValue = getVal('PoP12h');
+            document.getElementById('pop').innerText = (popValue === "--" || popValue === " ") ? "0" : popValue;
+        }
+
+        function getIcon(wx) {
+            if (wx.includes('雨')) return '🌧️';
+            if (wx.includes('雲')) return '☁️';
+            if (wx.includes('陰')) return '🌥️';
+            return '☀️';
+        }
+    </script>
+</body>
+</html>
